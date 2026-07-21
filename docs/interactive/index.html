@@ -1,9 +1,192 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>SQL-For-Analytics — Tour</title>
-<style>body{margin:0;font-family:-apple-system,sans-serif;background:#0d0d12;color:#e6e6e6}
-header{padding:18px 24px;border-bottom:1px solid #ffffff14}main{display:grid;grid-template-columns:1fr 1fr;min-height:60vh}
-.lesson,.practice{padding:24px}.lesson{border-right:1px solid #ffffff14}h1,h2{color:#0891B2}
-textarea{width:100%;min-height:240px;background:#0000005c;color:#e6e6e6;border:1px solid #ffffff1a;border-radius:8px;padding:12px;font-family:ui-monospace,monospace}</style></head>
-<body><header><h1>SQL-For-Analytics — Interactive Tour (TODO)</h1><p>4-lesson split-panel tour scaffold + Check Your Understanding quiz. See docs/LESSON_PLAN.md.</p></header>
-<main><section class="lesson"><h2>Lesson 1 — TODO</h2><p>Concept + diagram on the left.</p></section>
-<section class="practice"><h3>Practice (TODO)</h3><textarea>// TODO starter code</textarea></section></main></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL-For-Analytics — Interactive Tour</title>
+<style>
+  :root { --bg:#04131a; --accent:#0891B2; --panel:#0000002e; --text:#e6e6e6; --muted:#9aa0a6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:18px 24px; border-bottom:1px solid #ffffff14; }
+  header h1 { margin:0; font-size:18px; } header p { margin:4px 0 0; color:var(--muted); font-size:13px; }
+  .badge { display:inline-block; background:var(--accent); color:#000; font-size:11px; font-weight:700; padding:2px 8px; border-radius:4px; margin-left:8px; }
+  .pills { display:flex; gap:8px; padding:12px 24px; flex-wrap:wrap; }
+  .pill { padding:6px 12px; border-radius:999px; font-size:12px; cursor:pointer; background:var(--panel); border:1px solid #ffffff1a; color:var(--muted); }
+  .pill.active { background:var(--accent); color:#000; font-weight:600; border-color:var(--accent); }
+  main { display:grid; grid-template-columns:1fr 1fr; min-height:64vh; }
+  .lesson, .practice { padding:24px; } .lesson { border-right:1px solid #ffffff14; overflow:auto; }
+  .lesson h2 { color:var(--accent); margin-top:0; } .lesson ul { padding-left:18px; } .lesson li { margin:5px 0; }
+  code, .sql { font-family:ui-monospace,Menlo,monospace; }
+  .lesson code { background:#ffffff12; padding:1px 5px; border-radius:4px; font-size:12px; }
+  .practice h3 { margin-top:0; color:var(--muted); text-transform:uppercase; font-size:12px; letter-spacing:1px; }
+  select { background:#0000005c; color:var(--text); border:1px solid #ffffff1a; border-radius:6px; padding:5px 7px; font-size:12px; margin:2px; }
+  .sql { background:#00000066; border:1px solid var(--accent); border-radius:8px; padding:10px 12px; font-size:12px; white-space:pre-wrap; color:#7dd3fc; margin:10px 0; }
+  table.r { width:100%; border-collapse:collapse; font-size:12px; }
+  table.r th, table.r td { border-bottom:1px solid #ffffff12; padding:5px 8px; text-align:left; }
+  table.r th { color:var(--muted); text-transform:uppercase; font-size:10px; letter-spacing:1px; }
+  nav { display:flex; justify-content:space-between; padding:16px 24px; border-top:1px solid #ffffff14; }
+  button.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent); border-radius:8px; padding:8px 12px; font-weight:600; cursor:pointer; }
+  .q { margin:12px 0; padding:12px; background:#ffffff08; border-radius:8px; } .q p{margin:0 0 8px;font-weight:600}
+  .q label { display:block; padding:5px 8px; border-radius:6px; cursor:pointer; font-size:13px; } .q label:hover{background:#ffffff0f}
+  .q .fb { margin-top:8px; font-size:13px; display:none; } .ok{color:#34d399}.no{color:#f87171}
+  .cyu { border-left:3px solid var(--accent); background:#ffffff0a; padding:10px 12px; border-radius:4px; margin-top:6px; font-size:13px; }
+  table.cheat{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+  table.cheat td,table.cheat th{border:1px solid #ffffff14;padding:6px 8px;text-align:left}table.cheat th{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <h1>SQL-For-Analytics<span class="badge">Chain Q</span></h1>
+  <p>Interactive tour · Left: the lesson. Right: a live query builder — every clause recomputes the SQL + result.</p>
+</header>
+<div class="pills" id="pills"></div>
+<main>
+  <section class="lesson" id="lesson"></section>
+  <section class="practice"><h3 id="pracTitle">Query builder</h3><div id="sim"></div></section>
+</main>
+<nav>
+  <button class="ghost" onclick="go(-1)">← Previous</button>
+  <span id="counter" style="color:var(--muted);font-size:13px"></span>
+  <button class="ghost" onclick="go(1)">Next →</button>
+</nav>
+<script>
+const ORDERS = [
+ {id:1,customer:"Acme",region:"East",amount:120,month:"Jan"},
+ {id:2,customer:"Globex",region:"West",amount:200,month:"Jan"},
+ {id:3,customer:"Acme",region:"East",amount:80,month:"Feb"},
+ {id:4,customer:"Initech",region:"South",amount:300,month:"Feb"},
+ {id:5,customer:"Globex",region:"West",amount:150,month:"Mar"},
+ {id:6,customer:"Acme",region:"East",amount:90,month:"Mar"},
+ {id:7,customer:"Initech",region:"South",amount:60,month:"Jan"},
+ {id:8,customer:"Globex",region:"West",amount:220,month:"Feb"},
+];
+
+const LESSONS = [
+ { short:"Query order", title:"The order SQL actually runs",
+   body:`<p>You <i>write</i> <code>SELECT … FROM … WHERE … GROUP BY … HAVING … ORDER BY</code>, but SQL <b>runs</b> them in a different order:</p>
+   <p class="cyu"><code>FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT</code></p>
+   <ul><li>That's why <code>WHERE</code> can't see aggregates (it runs before GROUP BY) but <code>HAVING</code> can.</li>
+   <li>And why a column alias defined in <code>SELECT</code> often can't be used in <code>WHERE</code>.</li></ul>
+   <p style="color:var(--muted)">→ Build a grouped query on the right and read the generated SQL.</p>` },
+ { short:"Aggregation", title:"GROUP BY + HAVING",
+   body:`<p><b>Aggregate</b> functions collapse rows: <code>COUNT, SUM, AVG, MIN, MAX</code>. <code>GROUP BY</code> defines the buckets.</p>
+   <ul><li>Every non-aggregated <code>SELECT</code> column must be in <code>GROUP BY</code>.</li>
+   <li><b>WHERE filters rows; HAVING filters groups.</b> <code>HAVING SUM(amount) &gt; 300</code> keeps only big buckets.</li></ul>
+   <p style="color:var(--muted)">→ Change the aggregate, dimension, and HAVING threshold on the right.</p>` },
+ { short:"Joins", title:"Joins & the fan-out trap",
+   body:`<ul><li><b>INNER</b> — only matching rows.</li><li><b>LEFT</b> — all left rows + matches (nulls where none); <code>LEFT JOIN … WHERE right.id IS NULL</code> = "left rows with no match".</li>
+   <li><b>RIGHT / FULL</b> — mirror / both sides.</li></ul>
+   <p class="cyu"><b>Fan-out trap:</b> join a one-to-many, then <code>SUM()</code> a left-side column and it <i>double-counts</i> (once per matched right row). Aggregate the many side first (subquery/CTE) or use a window.</p>` },
+ { short:"CTEs", title:"Subqueries → CTEs",
+   body:`<p>A <b>CTE</b> (<code>WITH name AS (…)</code>) names a subquery so a pipeline reads top-to-bottom instead of inside-out.</p>
+   <div class="sql">WITH per_region AS (
+  SELECT region, SUM(amount) AS total
+  FROM orders GROUP BY region
+)
+SELECT * FROM per_region WHERE total > 200;</div>
+   <p>Same result as a nested subquery, but readable and reusable. Chain multiple CTEs for multi-step logic.</p>` },
+ { short:"Window functions", title:"Window functions",
+   body:`<p>Windows compute <i>across a set of rows related to the current row</i> <b>without collapsing them</b> — you keep every row and add a calculation.</p>
+   <ul><li><code>ROW_NUMBER() / RANK() OVER (ORDER BY amount DESC)</code> — ranking.</li>
+   <li><code>SUM(amount) OVER (ORDER BY id)</code> — running total.</li>
+   <li><code>LAG/LEAD(amount) OVER (…)</code> — previous/next row (period-over-period).</li>
+   <li><code>PARTITION BY region</code> — restart the window per group.</li></ul>
+   <p style="color:var(--muted)">→ The right panel shows a live RANK + running total over the orders.</p>` },
+ { short:"Cheat sheet + quiz", title:"Key objectives & cheat sheet",
+   body:`<p><b>Keep-forever summary</b> (full in <code>docs/CHEATSHEET.md</code>):</p>
+   <table class="cheat"><tr><th>Thing</th><th>One-liner</th></tr>
+   <tr><td>Run order</td><td>FROM→WHERE→GROUP BY→HAVING→SELECT→ORDER BY</td></tr>
+   <tr><td>WHERE vs HAVING</td><td>rows vs groups</td></tr>
+   <tr><td>Fan-out</td><td>join one-to-many then SUM → double counts</td></tr>
+   <tr><td>CTE</td><td>WITH names a subquery; reads top-down</td></tr>
+   <tr><td>Window</td><td>calc across related rows, keep every row</td></tr>
+   <tr><td>Running total</td><td>SUM(x) OVER (ORDER BY …)</td></tr></table>
+   <h3 style="color:var(--accent);margin:16px 0 4px">Quiz — Check Your Understanding</h3>
+   <div id="quiz"></div>` }
+];
+
+let dim="region", agg="SUM", having=0, order="total DESC";
+const AGGS={COUNT:a=>a.length, SUM:a=>a.reduce((s,r)=>s+r.amount,0), AVG:a=>Math.round(a.reduce((s,r)=>s+r.amount,0)/a.length), MAX:a=>Math.max(...a.map(r=>r.amount)), MIN:a=>Math.min(...a.map(r=>r.amount))};
+function buildQuery(){
+  const groups={}; ORDERS.forEach(r=>{ (groups[r[dim]]=groups[r[dim]]||[]).push(r); });
+  let rows=Object.entries(groups).map(([k,v])=>({key:k, total:AGGS[agg](v)}));
+  if(having>0) rows=rows.filter(r=>r.total>having);
+  const [ocol,odir]=order.split(" ");
+  rows.sort((a,b)=>{ const va=ocol==='total'?a.total:a.key, vb=ocol==='total'?b.total:b.key; return (va>vb?1:va<vb?-1:0)*(odir==='DESC'?-1:1); });
+  return rows;
+}
+function sqlText(){
+  return `SELECT ${dim}, ${agg}(amount) AS total\nFROM orders\nGROUP BY ${dim}`+
+    (having>0?`\nHAVING ${agg}(amount) > ${having}`:``)+`\nORDER BY ${order};`;
+}
+function set(k,v){ if(k==='dim')dim=v; if(k==='agg')agg=v; if(k==='having')having=+v; if(k==='order')order=v; renderSim(); }
+function opt(v,cur){ return `<option ${v===cur?'selected':''}>${v}</option>`; }
+function renderSim(){
+  const rows=buildQuery();
+  document.getElementById('sim').innerHTML=`
+    <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Table: <code>orders</code> (${ORDERS.length} rows: id, customer, region, amount, month)</div>
+    <div>
+      SELECT <select onchange="set('dim',this.value)">${['region','customer','month'].map(v=>opt(v,dim)).join('')}</select>,
+      <select onchange="set('agg',this.value)">${['SUM','AVG','COUNT','MAX','MIN'].map(v=>opt(v,agg)).join('')}</select>(amount)
+    </div>
+    <div style="margin-top:4px">HAVING total &gt;
+      <select onchange="set('having',this.value)">${[0,100,200,300].map(v=>opt(v,having)).join('')}</select>
+      ORDER BY
+      <select onchange="set('order',this.value)">${['total DESC','total ASC','key ASC'].map(v=>opt(v,order)).join('')}</select>
+    </div>
+    <div class="sql">${sqlText()}</div>
+    <table class="r"><tr><th>${dim}</th><th>total</th></tr>
+      ${rows.map(r=>`<tr><td>${r.key}</td><td>${r.total}</td></tr>`).join('')||'<tr><td colspan=2 style="color:#ffffff44">no groups pass HAVING</td></tr>'}
+    </table>`;
+}
+function renderWindow(){
+  const ranked=ORDERS.map(r=>({...r})).sort((a,b)=>b.amount-a.amount).map((r,i)=>({...r,rank:i+1}));
+  const byId=ORDERS.map(r=>({...r})); let run=0; byId.forEach(r=>{ run+=r.amount; r.running=run; });
+  document.getElementById('sim').innerHTML=`
+    <div class="sql">SELECT id, amount,
+  RANK() OVER (ORDER BY amount DESC) AS rank,
+  SUM(amount) OVER (ORDER BY id)     AS running_total
+FROM orders;</div>
+    <table class="r"><tr><th>id</th><th>amount</th><th>rank (by amt)</th><th>running total (by id)</th></tr>
+    ${byId.map(r=>`<tr><td>${r.id}</td><td>${r.amount}</td><td>${ranked.find(x=>x.id===r.id).rank}</td><td>${r.running}</td></tr>`).join('')}</table>
+    <p style="font-size:12px;color:var(--muted)">Every row survives — the window just <i>adds</i> the rank and running total.</p>`;
+}
+
+const QUIZ=[
+ { q:"To keep only groups with SUM(amount) > 300 you use…", a:["WHERE SUM(amount) > 300","HAVING SUM(amount) > 300","ORDER BY amount"], correct:1,
+   why:"WHERE runs before GROUP BY so it can't see aggregates; HAVING filters the grouped result." },
+ { q:"You LEFT JOIN customers to a one-to-many orders, then SUM(customers.credit). The credit is…", a:["Correct","Double-counted (once per matched order)","Always null"], correct:1,
+   why:"That's the fan-out trap — aggregate the many side first (CTE/subquery) or use a window function." },
+ { q:"Which keeps every row while adding a calculation?", a:["GROUP BY","A window function (OVER …)","HAVING"], correct:1,
+   why:"GROUP BY collapses rows; a window computes across related rows but returns one row per input row." },
+ { q:"SQL's logical execution order is…", a:["SELECT → FROM → WHERE → GROUP BY","FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY","WHERE → SELECT → FROM"], correct:1,
+   why:"FROM/WHERE first, then grouping + HAVING, then SELECT (aliases exist), then ORDER BY." },
+];
+function renderQuiz(){ const el=document.getElementById('quiz'); if(!el)return;
+  el.innerHTML=QUIZ.map((it,qi)=>`<div class="q"><p>${qi+1}. ${it.q}</p>
+    ${it.a.map((o,oi)=>`<label><input type="radio" name="q${qi}" value="${oi}" onchange="checkQ(${qi})"> ${o}</label>`).join('')}
+    <div class="fb" id="fb${qi}"></div></div>`).join('')+`<p id="score" style="font-weight:600"></p>`; }
+let answered={};
+function checkQ(qi){ const s=document.querySelector(`input[name=q${qi}]:checked`); if(!s)return;
+  const it=QUIZ[qi],ok=+s.value===it.correct,fb=document.getElementById('fb'+qi); fb.style.display='block';
+  fb.innerHTML=(ok?'<span class="ok">✓ Correct.</span> ':'<span class="no">✗ Not quite.</span> ')+`<div class="cyu"><b>Check your understanding:</b> ${it.why}</div>`;
+  answered[qi]=ok; document.getElementById('score').textContent='Score: '+Object.values(answered).filter(Boolean).length+' / '+QUIZ.length; }
+
+let i=0;
+function render(){ const l=LESSONS[i];
+  document.getElementById('lesson').innerHTML='<h2>'+l.title+'</h2>'+l.body;
+  document.getElementById('counter').textContent=(i+1)+' / '+LESSONS.length;
+  document.querySelectorAll('.pill').forEach((p,idx)=>p.classList.toggle('active',idx===i));
+  const pt=document.getElementById('pracTitle');
+  if(i===4){ pt.textContent='Window functions'; renderWindow(); }
+  else if(i===5){ pt.textContent='Quiz'; document.getElementById('sim').innerHTML='<p style="color:var(--muted);font-size:13px">Answer on the left — each choice reveals a Check-Your-Understanding note.</p>'; renderQuiz(); }
+  else { pt.textContent='Query builder'; renderSim(); }
+}
+function go(d){ i=Math.max(0,Math.min(LESSONS.length-1,i+d)); render(); }
+const pills=document.getElementById('pills');
+LESSONS.forEach((l,idx)=>{ const b=document.createElement('div'); b.className='pill'; b.textContent=(idx+1)+'. '+l.short; b.onclick=()=>{i=idx;render();}; pills.appendChild(b); });
+render();
+</script>
+</body>
+</html>
